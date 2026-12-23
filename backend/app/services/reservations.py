@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Dict, Any, List
+from typing import Dict, Any, Optional
 
 from sqlalchemy import text
 
@@ -35,9 +35,21 @@ async def calculate_monthly_revenue(property_id: str, month: int, year: int, db_
     
     return Decimal('0') # Placeholder for now until DB connection is finalized
 
-async def calculate_total_revenue(property_id: str, tenant_id: str) -> Dict[str, Any]:
+async def get_property(session, property_id: str, tenant_id: str):
     """
-    Aggregates revenue from database.
+    Returns the property, or None if it does not belong to this tenant.
+    """
+    query = text("""
+        SELECT id, timezone
+        FROM properties
+        WHERE id = :property_id AND tenant_id = :tenant_id
+    """)
+    result = await session.execute(query, {"property_id": property_id, "tenant_id": tenant_id})
+    return result.one_or_none()
+
+async def calculate_total_revenue(property_id: str, tenant_id: str) -> Optional[Dict[str, Any]]:
+    """
+    Aggregates revenue from database. Returns None if the property is not this tenant's.
     """
     query = text("""
         SELECT
@@ -48,6 +60,9 @@ async def calculate_total_revenue(property_id: str, tenant_id: str) -> Dict[str,
     """)
 
     async with db_pool.get_session() as session:
+        if not await get_property(session, property_id, tenant_id):
+            return None
+
         result = await session.execute(query, {
             "property_id": property_id,
             "tenant_id": tenant_id

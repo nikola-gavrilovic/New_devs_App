@@ -15,13 +15,18 @@ async def get_dashboard_summary(
     current_user: dict = Depends(get_current_user)
 ) -> Dict[str, Any]:
     
-    tenant_id = getattr(current_user, "tenant_id", "default_tenant") or "default_tenant"
+    tenant_id = getattr(current_user, "tenant_id", None)
+    if not tenant_id:
+        raise HTTPException(status_code=403, detail="Your account is not linked to a company")
     
     try:
         revenue_data = await get_revenue_summary(property_id, tenant_id)
     except DATABASE_ERRORS as e:
         logger.error(f"Revenue query failed for {property_id} (tenant: {tenant_id}): {e}")
         raise HTTPException(status_code=503, detail="Revenue data is temporarily unavailable")
+
+    if not revenue_data:
+        raise HTTPException(status_code=404, detail="Property not found")
     
     total_revenue_float = float(revenue_data['total'])
     

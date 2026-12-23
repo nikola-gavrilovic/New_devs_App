@@ -22,3 +22,16 @@ def test_database_failure_is_an_error_not_a_made_up_number(monkeypatch, fake_red
 
     assert get_summary().status_code == 503
     assert fake_redis.store == {}
+
+
+def test_user_without_a_company_is_refused():
+    assert get_summary(tenant_id=None).status_code == 403
+
+
+def test_property_of_another_client_is_not_found(monkeypatch):
+    async def not_theirs(property_id, tenant_id):
+        return None
+
+    monkeypatch.setattr(reservations, "calculate_total_revenue", not_theirs)
+
+    assert get_summary().status_code == 404
