@@ -1,39 +1,32 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import text
 
 from app.core.database_pool import db_pool
 
-async def calculate_monthly_revenue(property_id: str, month: int, year: int, db_session=None) -> Decimal:
+def get_month_range(month: int, year: int, timezone: str) -> Tuple[datetime, datetime]:
     """
-    Calculates revenue for a specific month.
+    Start of the month and start of the next one, at midnight in the property's time zone.
     """
-
-    start_date = datetime(year, month, 1)
+    tz = ZoneInfo(timezone)
+    start_date = datetime(year, month, 1, tzinfo=tz)
     if month < 12:
-        end_date = datetime(year, month + 1, 1)
+        end_date = datetime(year, month + 1, 1, tzinfo=tz)
     else:
-        end_date = datetime(year + 1, 1, 1)
-        
-    print(f"DEBUG: Querying revenue for {property_id} from {start_date} to {end_date}")
+        end_date = datetime(year + 1, 1, 1, tzinfo=tz)
+    return start_date, end_date
 
-    # SQL Simulation (This would be executed against the actual DB)
-    query = """
-        SELECT SUM(total_amount) as total
-        FROM reservations
-        WHERE property_id = $1
-        AND tenant_id = $2
-        AND check_in_date >= $3
-        AND check_in_date < $4
-    """
-    
-    # In production this query executes against a database session.
-    # result = await db.fetch_val(query, property_id, tenant_id, start_date, end_date)
-    # return result or Decimal('0')
-    
-    return Decimal('0') # Placeholder for now until DB connection is finalized
+def build_summary(property_id: str, tenant_id: str, row) -> Dict[str, Any]:
+    return {
+        "property_id": property_id,
+        "tenant_id": tenant_id,
+        "total": str(row.total_revenue or Decimal("0.00")),
+        "currency": "USD",
+        "count": row.reservation_count
+    }
 
 async def get_property(session, property_id: str, tenant_id: str):
     """
@@ -46,6 +39,37 @@ async def get_property(session, property_id: str, tenant_id: str):
     """)
     result = await session.execute(query, {"property_id": property_id, "tenant_id": tenant_id})
     return result.one_or_none()
+
+async def calculate_monthly_revenue(property_id: str, tenant_id: str, month: int, year: int) -> Optional[Dict[str, Any]]:
+    """
+    Calculates revenue for a specific month. A reservation counts in the month of its check-in.
+    """
+    query = text("""
+        SELECT
+            SUM(total_amount) as total_revenue,
+            COUNT(*) as reservation_count
+        FROM reservations
+        WHERE property_id = :property_id
+        AND tenant_id = :tenant_id
+        AND check_in_date >= :start_date
+        AND check_in_date < :end_date
+    """)
+
+    async with db_pool.get_session() as session:
+        property_row = await get_property(session, property_id, tenant_id)
+        if not property_row:
+            return None
+
+        start_date, end_date = get_month_range(month, year, property_row.timezone)
+        result = await session.execute(query, {
+            "property_id": property_id,
+            "tenant_id": tenant_id,
+            "start_date": start_date,
+            "end_date": end_date
+        })
+        row = result.one()
+
+    return build_summary(property_id, tenant_id, row)
 
 async def calculate_total_revenue(property_id: str, tenant_id: str) -> Optional[Dict[str, Any]]:
     """
@@ -69,10 +93,4 @@ async def calculate_total_revenue(property_id: str, tenant_id: str) -> Optional[
         })
         row = result.one()
 
-    return {
-        "property_id": property_id,
-        "tenant_id": tenant_id,
-        "total": str(row.total_revenue or Decimal("0.00")),
-        "currency": "USD",
-        "count": row.reservation_count
-    }
+    return build_summary(property_id, tenant_id, row)

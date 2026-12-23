@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -35,3 +36,8 @@ def test_property_of_another_client_is_not_found(monkeypatch):
     monkeypatch.setattr(reservations, "calculate_total_revenue", not_theirs)
 
     assert get_summary().status_code == 404
+
+
+@pytest.mark.parametrize("period", ["month=13&year=2024", "month=march&year=2024", "month=3", "year=2024"])
+def test_invalid_month_is_rejected(period):
+    assert get_summary(f"property_id=prop-001&{period}").status_code == 422
