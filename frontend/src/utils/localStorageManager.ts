@@ -239,7 +239,8 @@ class LocalStorageManager {
     
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && (key.includes('supabase') || key.includes('sb-'))) {
+      // The local auth client saves the login as base360-auth-token
+      if (key && (key.includes('supabase') || key.includes('sb-') || key === 'base360-auth-token')) {
         const value = localStorage.getItem(key);
         if (value) {
           preservedData[key] = value;
