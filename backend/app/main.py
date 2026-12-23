@@ -14,6 +14,7 @@ import logging
 import os
 import time
 
+from app.core.database_pool import db_pool
 from app.core.redis_client import redis_client
 from .api.v1 import (
     users_lightning,
@@ -100,6 +101,9 @@ async def lifespan(app: FastAPI):
         logger.error(f"❌ Supabase connection pool initialization failed: {e}")
         # Continue startup - fallback to direct connections
 
+    # Initialize the shared database pool
+    await db_pool.initialize()
+
     # Initialize Redis connection with timeout
     try:
         await redis_client.initialize()
@@ -126,6 +130,8 @@ async def lifespan(app: FastAPI):
     # Shutdown async processor
     await async_processor.shutdown()
     logger.info("Async processor shutdown completed")
+
+    await db_pool.close()
 
     # Close connection pool
     try:

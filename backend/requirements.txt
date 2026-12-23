@@ -12,13 +12,14 @@ psycopg2-binary
 pydantic-settings
 pydantic[email]
 pyhumps==3.8.0
+pytest
 python-jose
 python-multipart
 pytz
 redis>=5.0.0
 requests
 sendgrid
-sqlalchemy>=2.0.0
+sqlalchemy[asyncio]>=2.0.0
 supabase
 tenacity>=8.0.0
 uvicorn[standard]
