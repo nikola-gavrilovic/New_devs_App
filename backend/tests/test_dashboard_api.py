@@ -41,3 +41,12 @@ def test_property_of_another_client_is_not_found(monkeypatch):
 @pytest.mark.parametrize("period", ["month=13&year=2024", "month=march&year=2024", "month=3", "year=2024"])
 def test_invalid_month_is_rejected(period):
     assert get_summary(f"property_id=prop-001&{period}").status_code == 422
+
+
+def test_total_is_sent_as_exact_text(monkeypatch):
+    async def one_booking(property_id, tenant_id):
+        return {"property_id": property_id, "total": "1.01", "currency": "USD", "count": 1}
+
+    monkeypatch.setattr(reservations, "calculate_total_revenue", one_booking)
+
+    assert get_summary().json()["total_revenue"] == "1.01"

@@ -1,5 +1,5 @@
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, Any, Optional, Tuple
 from zoneinfo import ZoneInfo
 
@@ -19,11 +19,17 @@ def get_month_range(month: int, year: int, timezone: str) -> Tuple[datetime, dat
         end_date = datetime(year + 1, 1, 1, tzinfo=tz)
     return start_date, end_date
 
+def round_to_cents(amount: Decimal) -> Decimal:
+    """
+    Half a cent rounds up. Use it once, on the final sum.
+    """
+    return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
 def build_summary(property_id: str, tenant_id: str, row) -> Dict[str, Any]:
     return {
         "property_id": property_id,
         "tenant_id": tenant_id,
-        "total": str(row.total_revenue or Decimal("0.00")),
+        "total": str(round_to_cents(row.total_revenue or Decimal("0"))),
         "currency": "USD",
         "count": row.reservation_count
     }
