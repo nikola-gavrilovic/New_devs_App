@@ -20,24 +20,30 @@ export const RevenueSummary: React.FC<RevenueSummaryProps> = ({ propertyId, mont
     const [error, setError] = useState('');
 
     useEffect(() => {
+        let ignore = false;
+
         const fetchRevenue = async () => {
             setLoading(true);
+            setError('');
             try {
                 // Use SecureAPI to handle authentication automatically
                 const response = await SecureAPI.getDashboardSummary(propertyId, {
                     month,
                     timestamp: Date.now()
                 });
-                setData(response);
+                if (!ignore) setData(response);
             } catch (err) {
-                setError('Failed to load revenue data');
+                if (!ignore) setError('Failed to load revenue data');
                 console.error(err);
             } finally {
-                setLoading(false);
+                if (!ignore) setLoading(false);
             }
         };
 
         fetchRevenue();
+
+        // A late answer for the previous choice must not replace the current one
+        return () => { ignore = true; };
     }, [propertyId, month]);
 
     if (loading) {
@@ -78,13 +84,6 @@ export const RevenueSummary: React.FC<RevenueSummaryProps> = ({ propertyId, mont
                         <div className="flex items-baseline gap-2 mt-1">
                             <span className="text-3xl font-bold text-gray-900 tracking-tight">
                                 {data.currency} {Number(data.total_revenue).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </span>
-                            {/* Fake trend indicator for premium feel */}
-                            <span className="inline-flex items-baseline px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 md:mt-2 lg:mt-0">
-                                <svg className="-ml-1 mr-0.5 h-3 w-3 flex-shrink-0 self-center text-green-500" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-                                    <path fillRule="evenodd" d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                                </svg>
-                                12%
                             </span>
                         </div>
                     </div>
