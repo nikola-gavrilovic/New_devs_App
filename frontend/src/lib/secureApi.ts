@@ -1450,10 +1450,15 @@ export class SecureAPIClient {
 
   // ============= DASHBOARD API =============
   /**
-   * Get dashboard summary
+   * Get dashboard summary for all time, or for one month ("2024-03")
    */
-  async getDashboardSummary(propertyId: string, options?: { timestamp?: number }) {
+  async getDashboardSummary(propertyId: string, options?: { month?: string, timestamp?: number }) {
     const queryParams = new URLSearchParams({ property_id: propertyId });
+    if (options?.month) {
+      const [year, month] = options.month.split('-');
+      queryParams.append('year', year);
+      queryParams.append('month', month);
+    }
     if (options?.timestamp) {
       queryParams.append('_t', options.timestamp.toString());
     }

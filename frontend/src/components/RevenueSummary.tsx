@@ -10,10 +10,11 @@ interface RevenueData {
 
 interface RevenueSummaryProps {
     propertyId: string;
+    month?: string;
     showRaw?: boolean;
 }
 
-export const RevenueSummary: React.FC<RevenueSummaryProps> = ({ propertyId, showRaw }) => {
+export const RevenueSummary: React.FC<RevenueSummaryProps> = ({ propertyId, month, showRaw }) => {
     const [data, setData] = useState<RevenueData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -24,6 +25,7 @@ export const RevenueSummary: React.FC<RevenueSummaryProps> = ({ propertyId, show
             try {
                 // Use SecureAPI to handle authentication automatically
                 const response = await SecureAPI.getDashboardSummary(propertyId, {
+                    month,
                     timestamp: Date.now()
                 });
                 setData(response);
@@ -36,7 +38,7 @@ export const RevenueSummary: React.FC<RevenueSummaryProps> = ({ propertyId, show
         };
 
         fetchRevenue();
-    }, [propertyId]);
+    }, [propertyId, month]);
 
     if (loading) {
         return (
@@ -56,6 +58,10 @@ export const RevenueSummary: React.FC<RevenueSummaryProps> = ({ propertyId, show
     if (error) return <div className="p-4 text-red-500 bg-red-50 rounded-lg">{error}</div>;
     if (!data) return null;
 
+    const period = month
+        ? new Date(`${month}-01T00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+        : 'All time';
+
     return (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow duration-300">
             {showRaw && (
@@ -68,7 +74,7 @@ export const RevenueSummary: React.FC<RevenueSummaryProps> = ({ propertyId, show
             <div className="p-6">
                 <div className="flex items-center justify-between mb-6">
                     <div>
-                        <h2 className="text-sm font-medium text-gray-500 uppercase tracking-wide">Total Revenue</h2>
+                        <h2 className="text-sm font-medium text-gray-500 uppercase tracking-wide">Total Revenue · {period}</h2>
                         <div className="flex items-baseline gap-2 mt-1">
                             <span className="text-3xl font-bold text-gray-900 tracking-tight">
                                 {data.currency} {Number(data.total_revenue).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
